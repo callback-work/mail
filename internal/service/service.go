@@ -52,7 +52,8 @@ type Request struct {
 }
 
 type Failure struct {
-	Code Code `json:"error"`
+	Code   Code   `json:"error"`
+	Detail string `json:"detail,omitempty"`
 }
 
 type OKResult struct {
@@ -121,7 +122,7 @@ func (s *Service) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 	defer cancel()
 	res, err := s.Handle(ctx, req)
 	if err != nil {
-		return host.Write(w, Failure{Code: CodeOf(err)})
+		return host.Write(w, FailureOf(err))
 	}
 	if err := host.Write(w, res); err != nil {
 		if errors.Is(err, host.ErrTooLarge) {
@@ -239,6 +240,26 @@ func clamp(v, fallback, upper int) int {
 	default:
 		return v
 	}
+}
+
+const maxDetail = 300
+
+var serverErrors = []error{mailbox.ErrAuth, mailbox.ErrConnect, mailbox.ErrMailbox, mailbox.ErrServer}
+
+func FailureOf(err error) Failure {
+	f := Failure{Code: CodeOf(err)}
+	for _, sentinel := range serverErrors {
+		if !errors.Is(err, sentinel) {
+			continue
+		}
+		detail := strings.TrimSpace(strings.TrimPrefix(err.Error(), sentinel.Error()+":"))
+		if len(detail) > maxDetail {
+			detail = strings.ToValidUTF8(detail[:maxDetail], "")
+		}
+		f.Detail = detail
+		break
+	}
+	return f
 }
 
 func CodeOf(err error) Code {

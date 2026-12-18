@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"callback-mail/internal/accounts"
 	"callback-mail/internal/host"
@@ -106,9 +107,9 @@ func TestLoginKeepsWorkingMailbox(t *testing.T) {
 }
 
 func TestLoginRefused(t *testing.T) {
-	s, store := newService(t, &fakeMailbox{checkErr: fmt.Errorf("%w: NO", mailbox.ErrAuth)})
+	s, store := newService(t, &fakeMailbox{checkErr: fmt.Errorf("%w: %w", mailbox.ErrAuth, errors.New("[AUTHENTICATIONFAILED] Invalid credentials (Failure)"))})
 	res := call(t, s, Request{Type: "login", Address: "me@gmail.com", Password: "wrong"})
-	if res["error"] != string(CodeAuth) {
+	if res["error"] != string(CodeAuth) || res["detail"] != "[AUTHENTICATIONFAILED] Invalid credentials (Failure)" {
 		t.Fatalf("login = %v", res)
 	}
 	if list, _ := store.List(); len(list) != 0 {
@@ -206,6 +207,16 @@ func TestBadRequests(t *testing.T) {
 	var res Failure
 	if err := host.Read(&out, &res); err != nil || res.Code != CodeBadRequest {
 		t.Fatalf("garbage = %+v, %v", res, err)
+	}
+}
+
+func TestFailureOfKeepsOnlyServerText(t *testing.T) {
+	if f := FailureOf(accounts.ErrNotFound); f.Detail != "" {
+		t.Fatalf("detail = %q", f.Detail)
+	}
+	long := fmt.Errorf("%w: %w", mailbox.ErrServer, errors.New(strings.Repeat("ы", 400)))
+	if f := FailureOf(long); len(f.Detail) > maxDetail || !utf8.ValidString(f.Detail) {
+		t.Fatalf("detail = %d bytes, valid %v", len(f.Detail), utf8.ValidString(f.Detail))
 	}
 }
 
