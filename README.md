@@ -14,7 +14,7 @@ extension, so Callback can follow employers' letters without a server. Windows, 
 On macOS and Linux, in a terminal (a file fetched by `curl` isn't held back by Gatekeeper):
 
 ```sh
-curl -fsSL https://github.com/callback-work/callback-mail/releases/latest/download/callback-mail-darwin-arm64.tar.gz | tar -xz && ./callback-mail
+curl -fsSL https://github.com/callback-work/mail/releases/latest/download/callback-mail-darwin-arm64.tar.gz | tar -xz && ./callback-mail
 ```
 
 with `darwin-amd64`, `linux-amd64` or `linux-arm64` for other machines. On Windows, run
