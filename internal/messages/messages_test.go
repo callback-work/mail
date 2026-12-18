@@ -34,17 +34,17 @@ func TestTextsComplete(t *testing.T) {
 }
 
 func TestLanguage(t *testing.T) {
-	tests := map[string]string{
-		"ru_RU.UTF-8": "ru",
-		" RU-ru ":     "ru",
-		"en.UTF-8":    "en",
-		"sr@latin":    "sr",
-		"C":           "c",
-		"":            "",
+	tests := []struct{ in, want string }{
+		{"ru_RU.UTF-8", "ru"},
+		{" RU-ru ", "ru"},
+		{"en.UTF-8", "en"},
+		{"sr@latin", "sr"},
+		{"C", "c"},
+		{"", ""},
 	}
-	for in, want := range tests {
-		if got := language(in); got != want {
-			t.Errorf("language(%q) = %q, want %q", in, got, want)
+	for _, tt := range tests {
+		if got := language(tt.in); got != tt.want {
+			t.Errorf("language(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -30,17 +31,17 @@ func newStreams(in string) *streams {
 	return &streams{in: bytes.NewBufferString(in)}
 }
 
-func sandbox(t *testing.T) string {
+func sandbox(t *testing.T) {
 	t.Helper()
 	keyring.MockInit()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("APPDATA", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("LANGUAGE", "")
 	t.Setenv("LC_ALL", "")
 	t.Setenv("LC_MESSAGES", "")
 	t.Setenv("LANG", "en_US.UTF-8")
-	return home
 }
 
 type brokenWriter struct{}
@@ -111,6 +112,7 @@ func TestServeFailures(t *testing.T) {
 	}
 
 	t.Setenv("HOME", "")
+	t.Setenv("APPDATA", "")
 	s = newStreams("")
 	if code := run([]string{"chrome-extension://" + extensionID + "/"}, s.console()); code != 1 || !strings.Contains(s.err.String(), "open accounts") {
 		t.Fatalf("serve without home = %d, stderr %q", code, s.err.String())
@@ -118,6 +120,9 @@ func TestServeFailures(t *testing.T) {
 }
 
 func TestInstallAndUninstall(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("install on Windows writes the registry")
+	}
 	sandbox(t)
 	text := messages.Current()
 	dir, err := install.Dir()
@@ -169,6 +174,9 @@ func TestInstallAndUninstall(t *testing.T) {
 }
 
 func TestInstallFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("install on Windows writes the registry")
+	}
 	sandbox(t)
 	dir, err := install.Dir()
 	if err != nil {

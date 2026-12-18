@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -225,7 +226,7 @@ func TestStoredFile(t *testing.T) {
 		t.Fatalf("file = %s, %v", buf, err)
 	}
 	info, err := os.Stat(filepath.Dir(s.path))
-	if err != nil || info.Mode().Perm() != 0o700 {
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 		t.Fatalf("dir mode = %v, %v", info.Mode(), err)
 	}
 	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(s.path), ".mail-*"))
