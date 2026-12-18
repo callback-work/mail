@@ -1,5 +1,7 @@
 version: 2
 
+project_name: callback-mail
+
 builds:
   - id: callback-mail
     main: ./cmd/callback-mail
