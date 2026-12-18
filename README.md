@@ -11,7 +11,14 @@ extension, so Callback can follow employers' letters without a server. Windows, 
 
 ## Install
 
-Run the program once (double click, or `./callback-mail` in a terminal). It copies itself to
+On macOS and Linux, in a terminal (a file fetched by `curl` isn't held back by Gatekeeper):
+
+```sh
+curl -fsSL https://github.com/callback-work/callback-mail/releases/latest/download/callback-mail-darwin-arm64.tar.gz | tar -xz && ./callback-mail
+```
+
+with `darwin-amd64`, `linux-amd64` or `linux-arm64` for other machines. On Windows, run
+`callback-mail-windows-amd64.exe` once. The program copies itself to
 
 | System  | Folder |
 |---------|--------|

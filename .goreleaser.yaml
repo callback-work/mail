@@ -13,8 +13,12 @@ builds:
       - -s -w -X main.version={{ .Version }}
 
 archives:
-  - formats: [binary]
+  - formats: [tar.gz]
     name_template: '{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}'
+    files: [none*]
+    format_overrides:
+      - goos: windows
+        formats: [binary]
 
 checksum:
   name_template: checksums.txt
