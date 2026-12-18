@@ -72,7 +72,7 @@ func register(_ string, manifest []byte) error {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return fmt.Errorf("install: create %s: %w", d, err)
 		}
-		if err := os.WriteFile(filepath.Join(d, HostName+".json"), manifest, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(d, HostName+".json"), manifest, 0o600); err != nil {
 			return fmt.Errorf("install: write manifest: %w", err)
 		}
 	}

@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"strings"
 
+	_ "github.com/emersion/go-message/charset"
+
 	"callback-mail/internal/accounts"
 	"callback-mail/internal/install"
 	"callback-mail/internal/messages"

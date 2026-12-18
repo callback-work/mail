@@ -3,6 +3,8 @@ package mailbox
 import (
 	"strings"
 	"testing"
+
+	_ "github.com/emersion/go-message/charset"
 )
 
 const plain = "Message-ID: <a1@example.com>\r\n" +

@@ -26,8 +26,7 @@ func FromHTML(src string) string {
 			return Tidy(b.String())
 		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 			name, _ := z.TagName()
-			tag := string(name)
-			if hiddenTags[tag] {
+			if hiddenTags[string(name)] {
 				switch {
 				case tt == html.StartTagToken:
 					hidden++
@@ -35,7 +34,7 @@ func FromHTML(src string) string {
 					hidden--
 				}
 			}
-			if blockTags[tag] && !newline {
+			if blockTags[string(name)] && !newline {
 				b.WriteByte('\n')
 				newline = true
 			}

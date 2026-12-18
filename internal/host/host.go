@@ -42,7 +42,7 @@ func Write(w io.Writer, v any) error {
 		return ErrTooLarge
 	}
 	frame := make([]byte, 4+len(buf))
-	binary.LittleEndian.PutUint32(frame, uint32(len(buf)))
+	binary.LittleEndian.PutUint32(frame, uint32(len(buf))) //nolint:gosec
 	copy(frame[4:], buf)
 	if _, err := w.Write(frame); err != nil {
 		return fmt.Errorf("host: write message: %w", err)
