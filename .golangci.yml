@@ -21,6 +21,8 @@ linters:
     - wrapcheck
 
 linters-settings:
+  gofumpt:
+    module-path: callback-mail
   goimports:
     local-prefixes: callback-mail
   wrapcheck:
