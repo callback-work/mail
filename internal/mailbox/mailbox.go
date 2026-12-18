@@ -47,9 +47,10 @@ type Cursor struct {
 }
 
 type Page struct {
-	Letters []Letter `json:"letters"`
-	Cursor  Cursor   `json:"cursor"`
-	More    bool     `json:"more"`
+	Letters   []Letter `json:"letters"`
+	Cursor    Cursor   `json:"cursor"`
+	More      bool     `json:"more"`
+	Remaining int      `json:"remaining"`
 }
 
 func (IMAP) Check(ctx context.Context, cred Credentials) error {
@@ -94,8 +95,9 @@ func (IMAP) Fetch(ctx context.Context, cred Credentials, after *Cursor, since ti
 		return page, nil
 	}
 	if len(uids) > limit {
-		uids = uids[:limit]
+		page.Remaining = len(uids) - limit
 		page.More = true
+		uids = uids[:limit]
 	}
 	if page.Letters, err = s.read(uids, pageTextLimit, false); err != nil {
 		return Page{}, err

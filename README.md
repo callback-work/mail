@@ -37,7 +37,7 @@ Chrome native messaging: one JSON request per run, one JSON answer.
 | `{type: "ping"}` | `{ok, version, accounts: [address]}` |
 | `{type: "login", address, password, host?}` | `{ok, address, host}`; checked against the server before it's kept |
 | `{type: "logout", address}` | `{ok}` |
-| `{type: "fetch", address, after?: {validity, uid}, sinceDays?, limit?}` | `{ok, letters, cursor, more}`: up to 20 letters after the cursor, text cut to 8 000 characters |
+| `{type: "fetch", address, after?: {validity, uid}, sinceDays?, limit?}` | `{ok, letters, cursor, more, remaining}`: up to 20 letters after the cursor, text cut to 8 000 characters |
 | `{type: "get", address, id}` | `{ok, letter}`: the letter with this Message-ID, whole, with its HTML |
 
 A failure is `{error: code}`: `auth`, `connect`, `host`, `outlook`, `keyring`, `noAccount`, `mailbox`,

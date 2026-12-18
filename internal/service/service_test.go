@@ -239,7 +239,7 @@ func TestFetchResultIsFlat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(buf); got != `{"ok":true,"letters":[],"cursor":{"validity":0,"uid":0},"more":false}` {
+	if got := string(buf); got != `{"ok":true,"letters":[],"cursor":{"validity":0,"uid":0},"more":false,"remaining":0}` {
 		t.Fatalf("json = %s", got)
 	}
 }
