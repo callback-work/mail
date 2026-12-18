@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -23,6 +24,7 @@ const (
 	pageTextLimit  = 8_000
 	fullTextLimit  = 200_000
 	uidRefPrefix   = "uid:"
+	closedPrefix   = "imap: connection closed"
 )
 
 var (
@@ -33,7 +35,9 @@ var (
 	ErrServer   = errors.New("mailbox: server error")
 )
 
-type IMAP struct{}
+type IMAP struct {
+	TLS *tls.Config
+}
 
 type Credentials struct {
 	Host     string
@@ -53,8 +57,8 @@ type Page struct {
 	Remaining int      `json:"remaining"`
 }
 
-func (IMAP) Check(ctx context.Context, cred Credentials) error {
-	c, release, err := connect(ctx, cred)
+func (m IMAP) Check(ctx context.Context, cred Credentials) error {
+	c, release, err := m.connect(ctx, cred)
 	if err != nil {
 		return err
 	}
@@ -63,8 +67,8 @@ func (IMAP) Check(ctx context.Context, cred Credentials) error {
 	return nil
 }
 
-func (IMAP) Fetch(ctx context.Context, cred Credentials, after *Cursor, since time.Time, limit int) (Page, error) {
-	s, err := open(ctx, cred)
+func (m IMAP) Fetch(ctx context.Context, cred Credentials, after *Cursor, since time.Time, limit int) (Page, error) {
+	s, err := m.open(ctx, cred)
 	if err != nil {
 		return Page{}, err
 	}
@@ -106,8 +110,8 @@ func (IMAP) Fetch(ctx context.Context, cred Credentials, after *Cursor, since ti
 	return page, nil
 }
 
-func (IMAP) Get(ctx context.Context, cred Credentials, id string) (Letter, error) {
-	s, err := open(ctx, cred)
+func (m IMAP) Get(ctx context.Context, cred Credentials, id string) (Letter, error) {
+	s, err := m.open(ctx, cred)
 	if err != nil {
 		return Letter{}, err
 	}
@@ -133,12 +137,12 @@ type session struct {
 	status  *imap.MailboxStatus
 }
 
-func connect(ctx context.Context, cred Credentials) (*client.Client, func(), error) {
+func (m IMAP) connect(ctx context.Context, cred Credentials) (*client.Client, func(), error) {
 	dialer := &net.Dialer{Timeout: dialTimeout}
 	if deadline, ok := ctx.Deadline(); ok {
 		dialer.Deadline = deadline
 	}
-	c, err := client.DialWithDialerTLS(dialer, provider.WithPort(cred.Host), nil)
+	c, err := client.DialWithDialerTLS(dialer, provider.WithPort(cred.Host), m.TLS)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrConnect, err)
 	}
@@ -148,13 +152,21 @@ func connect(ctx context.Context, cred Credentials) (*client.Client, func(), err
 	if err := c.Login(cred.Address, cred.Password); err != nil {
 		release()
 		_ = c.Logout()
+		if disconnected(ctx, err) {
+			return nil, nil, fmt.Errorf("%w: %w", ErrConnect, err)
+		}
 		return nil, nil, fmt.Errorf("%w: %w", ErrAuth, err)
 	}
 	return c, release, nil
 }
 
-func open(ctx context.Context, cred Credentials) (*session, error) {
-	c, release, err := connect(ctx, cred)
+func disconnected(ctx context.Context, err error) bool {
+	var netErr net.Error
+	return ctx.Err() != nil || errors.As(err, &netErr) || strings.HasPrefix(err.Error(), closedPrefix)
+}
+
+func (m IMAP) open(ctx context.Context, cred Credentials) (*session, error) {
+	c, release, err := m.connect(ctx, cred)
 	if err != nil {
 		return nil, err
 	}

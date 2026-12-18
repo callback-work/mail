@@ -32,3 +32,29 @@ func TestTextsComplete(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguage(t *testing.T) {
+	tests := map[string]string{
+		"ru_RU.UTF-8": "ru",
+		" RU-ru ":     "ru",
+		"en.UTF-8":    "en",
+		"sr@latin":    "sr",
+		"C":           "c",
+		"":            "",
+	}
+	for in, want := range tests {
+		if got := language(in); got != want {
+			t.Errorf("language(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRussianDiffers(t *testing.T) {
+	ru := texts["ru"]
+	if ru.Installed == english.Installed || ru.Uninstalled == english.Uninstalled || ru.Failed == english.Failed || ru.PressEnter == english.PressEnter || ru.Usage == english.Usage {
+		t.Fatalf("russian text falls back to english: %+v", ru)
+	}
+	if texts["en"] != english {
+		t.Fatal("texts[\"en\"] is not the english text")
+	}
+}

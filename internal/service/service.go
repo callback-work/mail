@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -217,7 +218,7 @@ func (s *Service) get(ctx context.Context, req Request) (GetResult, error) {
 	if err != nil {
 		return GetResult{}, err
 	}
-	if len(letter.HTML)+len(letter.Text) > host.MaxResponseSize-responseHeadroom {
+	if buf, err := json.Marshal(letter); err != nil || len(buf) > host.MaxResponseSize-responseHeadroom {
 		letter.HTML = ""
 	}
 	return GetResult{OK: true, Letter: letter}, nil

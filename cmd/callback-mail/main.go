@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -25,11 +26,17 @@ const (
 	keyringService = "Callback mail"
 )
 
-func main() {
-	os.Exit(run(os.Args[1:]))
+type console struct {
+	in  io.Reader
+	out io.Writer
+	err io.Writer
 }
 
-func run(args []string) int {
+func main() {
+	os.Exit(run(os.Args[1:], console{in: os.Stdin, out: os.Stdout, err: os.Stderr}))
+}
+
+func run(args []string, c console) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
@@ -40,18 +47,18 @@ func run(args []string) int {
 
 	switch {
 	case strings.HasPrefix(command, "chrome-extension://"):
-		return serve(ctx)
+		return serve(ctx, c)
 	case command == "version":
-		fmt.Println(version)
+		fmt.Fprintln(c.out, version)
 		return 0
 	case command == "uninstall":
 		text := messages.Current()
-		return finish(uninstall(), text.Uninstalled, text, false)
+		return c.finish(uninstall(), text.Uninstalled, text, false)
 	case command == "" || command == "install":
 		text := messages.Current()
-		return finish(install.Install(extensionID), text.Installed, text, command == "")
+		return c.finish(install.Install(extensionID), text.Installed, text, command == "")
 	default:
-		fmt.Fprintln(os.Stderr, messages.Current().Usage)
+		fmt.Fprintln(c.err, messages.Current().Usage)
 		return 2
 	}
 }
@@ -64,14 +71,14 @@ func store() (*accounts.Store, error) {
 	return accounts.NewStore(path, accounts.Keyring{Service: keyringService}), nil
 }
 
-func serve(ctx context.Context) int {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+func serve(ctx context.Context, c console) int {
+	logger := slog.New(slog.NewTextHandler(c.err, nil))
 	s, err := store()
 	if err != nil {
 		logger.Error("open accounts", "err", err)
 		return 1
 	}
-	if err := service.New(s, version).Serve(ctx, os.Stdin, os.Stdout); err != nil {
+	if err := service.New(s, version).Serve(ctx, c.in, c.out); err != nil {
 		logger.Error("serve", "err", err)
 		return 1
 	}
@@ -86,18 +93,18 @@ func uninstall() error {
 	return errors.Join(s.RemoveAll(), install.Uninstall())
 }
 
-func finish(err error, done string, text messages.Text, wait bool) int {
+func (c console) finish(err error, done string, text messages.Text, wait bool) int {
 	code := 0
 	if err != nil {
-		fmt.Fprintln(os.Stderr, text.Failed, err)
+		fmt.Fprintln(c.err, text.Failed, err)
 		code = 1
 	} else {
-		fmt.Println(done)
+		fmt.Fprintln(c.out, done)
 	}
 	if wait {
-		fmt.Println()
-		fmt.Println(text.PressEnter)
-		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+		fmt.Fprintln(c.out)
+		fmt.Fprintln(c.out, text.PressEnter)
+		_, _ = bufio.NewReader(c.in).ReadString('\n')
 	}
 	return code
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -252,5 +253,71 @@ func TestFetchResultIsFlat(t *testing.T) {
 	}
 	if got := string(buf); got != `{"ok":true,"letters":[],"cursor":{"validity":0,"uid":0},"more":false,"remaining":0}` {
 		t.Fatalf("json = %s", got)
+	}
+}
+
+func TestGetDropsHTMLThatGrowsWhenEncoded(t *testing.T) {
+	m := &fakeMailbox{letter: mailbox.Letter{ID: "a1", Text: "text", HTML: strings.Repeat("<b>x</b>", 60_000)}}
+	s, store := newService(t, m)
+	if err := store.Save(accounts.Account{Address: "me@gmail.com", Host: "imap.gmail.com:993"}, "pw"); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	res := call(t, s, Request{Type: "get", Address: "me@gmail.com", ID: "a1"})
+	letter, ok := res["letter"].(map[string]any)
+	if !ok || letter["text"] != "text" || letter["html"] != nil {
+		t.Fatalf("get = %v", res["error"])
+	}
+}
+
+func TestServeTooLarge(t *testing.T) {
+	big := strings.Repeat("x", host.MaxResponseSize/2)
+	m := &fakeMailbox{page: mailbox.Page{Letters: []mailbox.Letter{{ID: "a1", Text: big}, {ID: "a2", Text: big}}}}
+	s, store := newService(t, m)
+	if err := store.Save(accounts.Account{Address: "me@gmail.com", Host: "imap.gmail.com:993"}, "pw"); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if res := call(t, s, Request{Type: "fetch", Address: "me@gmail.com"}); res["error"] != string(CodeTooLarge) {
+		t.Fatalf("fetch = %v", res["error"])
+	}
+}
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("closed pipe") }
+
+func TestServeWriteFails(t *testing.T) {
+	s, _ := newService(t, &fakeMailbox{})
+	var in bytes.Buffer
+	if err := host.Write(&in, Request{Type: "ping"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Serve(context.Background(), &in, brokenWriter{}); err == nil || !strings.Contains(err.Error(), "closed pipe") {
+		t.Fatalf("Serve: err = %v", err)
+	}
+}
+
+type lockedSecrets struct{ memorySecrets }
+
+func (lockedSecrets) Delete(string) error { return errors.New("locked") }
+
+func TestLogoutKeyringLocked(t *testing.T) {
+	store := accounts.NewStore(filepath.Join(t.TempDir(), "mail.json"), lockedSecrets{memorySecrets{}})
+	if err := store.Save(accounts.Account{Address: "me@gmail.com"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	s := New(store, "1.2.3", WithMailbox(&fakeMailbox{}))
+	if res := call(t, s, Request{Type: "logout", Address: "me@gmail.com"}); res["error"] != string(CodeSecrets) {
+		t.Fatalf("logout = %v", res)
+	}
+}
+
+func TestPingBrokenStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mail.json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(accounts.NewStore(path, memorySecrets{}), "1.2.3", WithMailbox(&fakeMailbox{}))
+	if res := call(t, s, Request{Type: "ping"}); res["error"] != string(CodeInternal) {
+		t.Fatalf("ping = %v", res)
 	}
 }
